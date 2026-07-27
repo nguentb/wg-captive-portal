@@ -41,9 +41,6 @@ while [[ $# -gt 0 ]]; do
       DOMAIN="${2:-}"
       shift 2
       ;;
-    --admin-domain)
-      shift 2
-      ;;
     --email)
       EMAIL="${2:-}"
       shift 2
@@ -136,16 +133,27 @@ fi
 log "Requesting certificate for ${DOMAIN}"
 certbot "${CERTBOT_ARGS[@]}"
 
-log "Writing nginx HTTPS config to ${NGINX_SITE}"
+log "Writing nginx HTTP/HTTPS reverse proxy config to ${NGINX_SITE}"
 install -d -m 0755 "$(dirname "$NGINX_SITE")" "$(dirname "$NGINX_ENABLED")"
 cat > "$NGINX_SITE" <<EOF
 server {
     listen 80 default_server;
     listen [::]:80 default_server;
     server_name _ ${DOMAIN};
-    return 302 https://${DOMAIN}\$request_uri;
-}
 
+    add_header Cache-Control "no-store, no-cache, must-revalidate, proxy-revalidate" always;
+    add_header Pragma "no-cache" always;
+    add_header Expires "0" always;
+
+    location / {
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header X-Real-IP \$remote_addr;
+        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_pass http://${UPSTREAM};
+    }
+}
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
@@ -177,3 +185,4 @@ systemctl reload nginx
 
 log "SSL installed successfully"
 log "Portal: https://${DOMAIN}"
+log "Admin:  https://${DOMAIN}/admin"

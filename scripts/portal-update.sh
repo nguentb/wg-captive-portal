@@ -7,6 +7,7 @@ TARBALL_URL="${WG_CAPTIVE_PORTAL_TARBALL_URL:-https://github.com/${REPO}/archive
 INSTALL_DIR="${INSTALL_DIR:-/opt/wg-captive-portal}"
 SERVICE_NAME="${SERVICE_NAME:-wg-captive-portal}"
 DOMAIN="${DOMAIN:-}"
+UPSTREAM="${UPSTREAM:-127.0.0.1:8080}"
 TMP_DIR=""
 
 log() {
@@ -31,6 +32,7 @@ Options:
 Environment overrides:
   INSTALL_DIR=/opt/wg-captive-portal
   SERVICE_NAME=wg-captive-portal
+  UPSTREAM=127.0.0.1:8080
 EOF
 }
 
@@ -117,6 +119,30 @@ if [[ ! -f "$NGINX_SITE" ]]; then
   ln -sfn "$NGINX_SITE" "$NGINX_ENABLED"
 fi
 
+if [[ -f "$NGINX_SITE" ]] && grep -Eq '^[[:space:]]*return[[:space:]]+30(1|2|7|8)[[:space:]]+https://.*\$request_uri;[[:space:]]*$' "$NGINX_SITE"; then
+  log "Removing legacy nginx HTTPS redirect from port 80"
+  NGINX_MIGRATION_FILE="$(mktemp)"
+  awk -v upstream="$UPSTREAM" '
+    /^[[:space:]]*return[[:space:]]+30(1|2|7|8)[[:space:]]+https:\/\/.*\$request_uri;[[:space:]]*$/ {
+      print "    add_header Cache-Control \"no-store, no-cache, must-revalidate, proxy-revalidate\" always;"
+      print "    add_header Pragma \"no-cache\" always;"
+      print "    add_header Expires \"0\" always;"
+      print ""
+      print "    location / {"
+      print "        proxy_http_version 1.1;"
+      print "        proxy_set_header Host $host;"
+      print "        proxy_set_header X-Real-IP $remote_addr;"
+      print "        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;"
+      print "        proxy_set_header X-Forwarded-Proto $scheme;"
+      print "        proxy_pass http://" upstream ";"
+      print "    }"
+      next
+    }
+    { print }
+  ' "$NGINX_SITE" > "$NGINX_MIGRATION_FILE"
+  install -m 0644 "$NGINX_MIGRATION_FILE" "$NGINX_SITE"
+  rm -f "$NGINX_MIGRATION_FILE"
+fi
 log "Restarting services"
 systemctl enable "$SERVICE_NAME" >/dev/null
 systemctl restart "$SERVICE_NAME"
@@ -126,5 +152,6 @@ if command -v nginx >/dev/null 2>&1; then
 fi
 
 log "Update complete"
+log "Admin: /admin"
 log "SSL installer: sudo ssl-install"
 log "Uninstall: sudo portal-uninstall"

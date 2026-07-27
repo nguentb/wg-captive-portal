@@ -101,6 +101,36 @@
     }
 
 
+    .user-card {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px 16px;
+      align-items: center;
+      margin-top: 16px;
+      padding: 15px 18px;
+      border: 1px solid rgba(47, 104, 232, 0.38);
+      border-radius: 14px;
+      background: #0a1324;
+      text-align: left;
+    }
+
+    .user-card[hidden] { display: none; }
+    .user-name { margin: 0; font-size: 21px; line-height: 1.25; font-weight: 800; }
+    .user-meta { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.4; }
+    .status-badge {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      padding: 7px 10px;
+      border-radius: 8px;
+      color: #fff;
+      background: #64748b;
+      font-size: 13px;
+      line-height: 1.2;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+    .status-badge.expired, .status-badge.disabled { background: #b91c1c; }
+    .status-badge.active { background: #15803d; }
     .contact-card {
       margin-top: 16px;
       padding: 22px 20px 18px;
@@ -362,6 +392,11 @@
       <h1 id="mainTitle">VPN &#273;&#227; h&#7871;t h&#7841;n</h1>
       <p class="lead" id="leadLine1">D&#7883;ch v&#7909; VPN c&#7911;a b&#7841;n &#273;&#227; h&#7871;t h&#7841;n.</p>
       <p class="lead" id="leadLine2">Vui l&#242;ng gia h&#7841;n &#273;&#7875; ti&#7871;p t&#7909;c s&#7917; d&#7909;ng Internet.</p>
+      <section class="user-card" id="userInfo" aria-label="Thong tin tai khoan" hidden>
+        <p class="user-name" id="userName"></p>
+        <p class="user-meta" id="userMeta"></p>
+        <span class="status-badge" id="userStatus"></span>
+      </section>
 
       <section class="contact-card" aria-label="Lien he gia han">
         <p class="contact-label" id="contactLabel">Li&#234;n h&#7879; gia h&#7841;n qua:</p>
@@ -379,5 +414,45 @@
 
     <footer>Powered by <strong>&#272;&#7841;i An VPN</strong></footer>
   </div>
-</body>
+  <!--PORTAL_CLIENT_DATA-->
+  <script>
+    (() => {
+      const client = window.__PORTAL_CLIENT__;
+      if (!client) return;
+
+      const labels = {
+        active: "\u0110ang ho\u1ea1t \u0111\u1ed9ng",
+        disabled: "\u0110\u00e3 b\u1ecb v\u00f4 hi\u1ec7u h\u00f3a",
+        expired: "\u0110\u00e3 h\u1ebft h\u1ea1n",
+        unknown: "Kh\u00f4ng x\u00e1c \u0111\u1ecbnh"
+      };
+      const status = ["active", "disabled", "expired"].includes(client.status)
+        ? client.status
+        : "unknown";
+      const details = [client.ip, client.node].filter(Boolean);
+      if (client.expires_at) {
+        const expiresAt = new Date(client.expires_at);
+        if (!Number.isNaN(expiresAt.getTime())) {
+          details.push(`H\u1ebft h\u1ea1n: ${expiresAt.toLocaleString("vi-VN")}`);
+        }
+      }
+
+      document.getElementById("userName").textContent = client.name || client.ip || "T\u00e0i kho\u1ea3n VPN";
+      document.getElementById("userMeta").textContent = details.join(" - ");
+      const badge = document.getElementById("userStatus");
+      badge.textContent = labels[status];
+      badge.className = `status-badge ${status}`;
+      document.getElementById("userInfo").hidden = false;
+
+      if (status === "disabled") {
+        document.getElementById("mainTitle").textContent = "VPN \u0111\u00e3 b\u1ecb t\u1ea1m kh\u00f3a";
+        document.getElementById("leadLine1").textContent = "T\u00e0i kho\u1ea3n VPN c\u1ee7a b\u1ea1n \u0111ang b\u1ecb v\u00f4 hi\u1ec7u h\u00f3a.";
+        document.getElementById("leadLine2").textContent = "Vui l\u00f2ng li\u00ean h\u1ec7 qu\u1ea3n tr\u1ecb vi\u00ean \u0111\u1ec3 \u0111\u01b0\u1ee3c h\u1ed7 tr\u1ee3.";
+      } else if (status === "active") {
+        document.getElementById("mainTitle").textContent = "VPN \u0111ang ho\u1ea1t \u0111\u1ed9ng";
+        document.getElementById("leadLine1").textContent = "T\u00e0i kho\u1ea3n VPN c\u1ee7a b\u1ea1n \u0111ang \u1edf tr\u1ea1ng th\u00e1i ho\u1ea1t \u0111\u1ed9ng.";
+        document.getElementById("leadLine2").textContent = "H\u00e3y \u0111\u00f3ng c\u1eeda s\u1ed5 n\u00e0y v\u00e0 k\u1ebft n\u1ed1i l\u1ea1i Internet.";
+      }
+    })();
+  </script></body>
 </html>

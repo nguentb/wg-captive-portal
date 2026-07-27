@@ -2,7 +2,7 @@
   "name": "wg-captive-portal",
   "version": "1.0.0",
   "private": true,
-  "description": "Simple HTTP captive portal showing an expired VPN notice.",
+  "description": "HTTP/HTTPS captive portal with node token lookup and admin management.",
   "scripts": {
     "start": "node server.js",
     "check": "node --check server.js"
