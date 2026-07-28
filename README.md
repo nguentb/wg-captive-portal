@@ -105,7 +105,7 @@ sudo portal-uninstall --yes
 
 ```bash
 sudo mkdir -p /opt/wg-captive-portal
-sudo cp index.html server.js package.json /opt/wg-captive-portal/
+sudo cp index.html noti.html server.js package.json /opt/wg-captive-portal/
 sudo cp scripts/ssl-install.sh /usr/local/sbin/ssl-install
 sudo cp scripts/portal-update.sh /usr/local/sbin/portal-update
 sudo cp scripts/portal-uninstall.sh /usr/local/sbin/portal-uninstall

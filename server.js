@@ -12,6 +12,8 @@ const host = process.env.HOST || "0.0.0.0";
 const port = Number(process.env.PORT || "80");
 const indexPath = path.join(__dirname, "index.html");
 const html = fs.readFileSync(indexPath, "utf8");
+const notiPath = path.join(__dirname, "noti.html");
+const notiHtml = fs.readFileSync(notiPath, "utf8");
 const nodeStorePath = process.env.NODE_STORE || "/etc/wg-captive-portal-nodes.json";
 const adminPassword = process.env.ADMIN_PASSWORD || "change-this-password";
 const sessionSecret = process.env.SESSION_SECRET || adminPassword;
@@ -340,6 +342,7 @@ async function handlePortal(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   try {
+    if (url.pathname === "/noti" || url.pathname === "/noti/") return sendHtml(res, notiHtml);
     if (isAdminPath(url)) return await handleAdmin(req, res, url);
     return await handlePortal(req, res, url);
   } catch (error) {

@@ -92,11 +92,12 @@ log "Downloading ${TARBALL_URL}"
 curl -fsSL "$TARBALL_URL" -o "$TMP_DIR/source.tar.gz"
 tar -xzf "$TMP_DIR/source.tar.gz" -C "$TMP_DIR"
 SRC_DIR="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
-[[ -n "$SRC_DIR" && -f "$SRC_DIR/server.js" && -f "$SRC_DIR/index.html" ]] || fail "Downloaded archive is not wg-captive-portal"
+[[ -n "$SRC_DIR" && -f "$SRC_DIR/server.js" && -f "$SRC_DIR/index.html" && -f "$SRC_DIR/noti.html" ]] || fail "Downloaded archive is not wg-captive-portal"
 
 log "Updating application files in ${INSTALL_DIR}"
 install -d -m 0755 "$INSTALL_DIR"
 install -m 0644 "$SRC_DIR/index.html" "$INSTALL_DIR/index.html"
+install -m 0644 "$SRC_DIR/noti.html" "$INSTALL_DIR/noti.html"
 install -m 0755 "$SRC_DIR/server.js" "$INSTALL_DIR/server.js"
 install -m 0644 "$SRC_DIR/package.json" "$INSTALL_DIR/package.json"
 install -m 0755 "$SRC_DIR/scripts/ssl-install.sh" /usr/local/sbin/ssl-install
