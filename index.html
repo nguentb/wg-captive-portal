@@ -399,7 +399,7 @@
       </section>
 
       <section class="contact-card" aria-label="Lien he gia han">
-        <p class="contact-label" id="contactLabel">Li&#234;n h&#7879; gia h&#7841;n qua:</p>
+        <p class="contact-label" id="contactLabel">Li&#234;n h&#7879;:</p>
         <a class="phone-number" href="tel:+79853066666">+79853066666</a>
 
         <div class="actions">
@@ -429,16 +429,17 @@
       const status = ["active", "disabled", "expired"].includes(client.status)
         ? client.status
         : "unknown";
-      const details = [client.ip, client.node].filter(Boolean);
+      let expiryText = "";
       if (client.expires_at) {
         const expiresAt = new Date(client.expires_at);
         if (!Number.isNaN(expiresAt.getTime())) {
-          details.push(`H\u1ebft h\u1ea1n: ${expiresAt.toLocaleString("vi-VN")}`);
+          expiryText = `H\u1ebft h\u1ea1n: ${expiresAt.toLocaleDateString("vi-VN")}`;
         }
       }
 
-      document.getElementById("userName").textContent = client.name || client.ip || "T\u00e0i kho\u1ea3n VPN";
-      document.getElementById("userMeta").textContent = details.join(" - ");
+      const wifiUser = String(client.name || "").trim();
+      document.getElementById("userName").textContent = "Th\u00f4ng tin wifi: DaiAn" + wifiUser;
+      document.getElementById("userMeta").textContent = expiryText;
       const badge = document.getElementById("userStatus");
       badge.textContent = labels[status];
       badge.className = `status-badge ${status}`;
