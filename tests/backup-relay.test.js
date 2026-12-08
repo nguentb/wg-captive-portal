@@ -31,7 +31,12 @@ async function fixture(t) {
       res.writeHead(202, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: true, backup }));
     } catch (error) {
-      req.resume();
+      if (req.destroyed && !req.complete) return;
+      // Drain complete small test requests before closing, avoiding a TCP reset
+      // racing the rejection response on Windows loopback.
+      if (!req.readableEnded && Number(req.headers["content-length"]) === body.length) {
+        for await (const chunk of req) void chunk;
+      } else req.resume();
       res.writeHead(error.status || 500, { Connection: "close" });
       res.end(JSON.stringify({ error: error.message }));
     }
@@ -43,7 +48,7 @@ async function fixture(t) {
   });
   function upload(headers = {}, bytes = body) {
     return new Promise((resolve, reject) => {
-      const req = http.request({ host: "127.0.0.1", port: server.address().port, method: "POST",
+      const req = http.request({ host: "127.0.0.1", port: server.address().port, method: "POST", agent: false,
         headers: { Authorization: "Bearer secret-ru", "X-Backup-Node": "ru", "X-Backup-Sha256": digest,
           "X-Backup-Filename": "node-backup.tar.gz", "Content-Length": bytes.length, ...headers },
       }, (res) => {
@@ -121,7 +126,7 @@ test("disk quota refuses new jobs without discarding queued backups", async (t) 
 
 test("aborted upload cleans staging data and releases the per-node upload lock", async (t) => {
   const f = await fixture(t);
-  const partial = http.request({ host: "127.0.0.1", port: f.port, method: "POST",
+  const partial = http.request({ host: "127.0.0.1", port: f.port, method: "POST", agent: false,
     headers: { Authorization: "Bearer secret-ru", "X-Backup-Node": "ru",
       "X-Backup-Sha256": digest, "X-Backup-Filename": "partial.tar.gz", "Content-Length": body.length } });
   partial.on("error", () => {});

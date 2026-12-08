@@ -370,6 +370,7 @@ const server = http.createServer(async (req, res) => {
       // Trust TLS termination only from our loopback reverse proxy.
       const localProxy = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
       if (!localProxy || req.headers["x-forwarded-proto"] !== "https") {
+        req.resume();
         res.setHeader("Connection", "close");
         return sendJson(res, 403, { ok: false, error: "HTTPS reverse proxy required" });
       }
@@ -377,6 +378,7 @@ const server = http.createServer(async (req, res) => {
         const backup = await getBackupRelay().receive(req);
         return sendJson(res, 202, { ok: true, backup });
       } catch (error) {
+        req.resume();
         res.setHeader("Connection", "close");
         return sendJson(res, error.status || 500, { ok: false, error: error.status ? error.message : "Backup upload failed" });
       }

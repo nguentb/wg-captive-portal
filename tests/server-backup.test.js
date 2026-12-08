@@ -19,7 +19,7 @@ test("existing portal serves captive pages, protects backup ingress/admin and ac
   await once(server, "listening");
   function request(url, headers = {}, bytes) {
     return new Promise((resolve, reject) => {
-      const req = http.request({ host: "127.0.0.1", port: server.address().port, path: url,
+      const req = http.request({ host: "127.0.0.1", port: server.address().port, path: url, agent: false,
         method: bytes ? "POST" : "GET", headers: { Connection: "close", ...headers } }, (res) => {
         let body = "";
         res.on("data", (c) => body += c);
