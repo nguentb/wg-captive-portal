@@ -145,6 +145,14 @@ server {
     add_header Pragma "no-cache" always;
     add_header Expires "0" always;
 
+    location = /api/v1/backups {
+        client_max_body_size 40m;
+        proxy_request_buffering off;
+        proxy_read_timeout 150s;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_pass http://${UPSTREAM};
+    }
+
     location / {
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
@@ -165,6 +173,14 @@ server {
     add_header Cache-Control "no-store, no-cache, must-revalidate, proxy-revalidate" always;
     add_header Pragma "no-cache" always;
     add_header Expires "0" always;
+
+    location = /api/v1/backups {
+        client_max_body_size 40m;
+        proxy_request_buffering off;
+        proxy_read_timeout 150s;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_pass http://${UPSTREAM};
+    }
 
     location / {
         proxy_http_version 1.1;

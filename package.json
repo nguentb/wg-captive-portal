@@ -5,7 +5,8 @@
   "description": "HTTP/HTTPS captive portal with node token lookup and admin management.",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js"
+    "check": "node --check server.js && node --check backup-relay.js",
+    "test": "node --test tests/*.test.js"
   },
   "engines": {
     "node": ">=18"

@@ -93,12 +93,14 @@ curl -fsSL "$TARBALL_URL" -o "$TMP_DIR/source.tar.gz"
 tar -xzf "$TMP_DIR/source.tar.gz" -C "$TMP_DIR"
 SRC_DIR="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 [[ -n "$SRC_DIR" && -f "$SRC_DIR/server.js" && -f "$SRC_DIR/index.html" && -f "$SRC_DIR/noti.html" ]] || fail "Downloaded archive is not wg-captive-portal"
+node --check "$SRC_DIR/backup-relay.js"
 
 log "Updating application files in ${INSTALL_DIR}"
 install -d -m 0755 "$INSTALL_DIR"
 install -m 0644 "$SRC_DIR/index.html" "$INSTALL_DIR/index.html"
 install -m 0644 "$SRC_DIR/noti.html" "$INSTALL_DIR/noti.html"
 install -m 0755 "$SRC_DIR/server.js" "$INSTALL_DIR/server.js"
+install -m 0644 "$SRC_DIR/backup-relay.js" "$INSTALL_DIR/backup-relay.js"
 install -m 0644 "$SRC_DIR/package.json" "$INSTALL_DIR/package.json"
 install -m 0755 "$SRC_DIR/scripts/ssl-install.sh" /usr/local/sbin/ssl-install
 install -m 0755 "$SRC_DIR/scripts/portal-update.sh" /usr/local/sbin/portal-update
@@ -143,6 +145,23 @@ if [[ -f "$NGINX_SITE" ]] && grep -Eq '^[[:space:]]*return[[:space:]]+30(1|2|7|8
   ' "$NGINX_SITE" > "$NGINX_MIGRATION_FILE"
   install -m 0644 "$NGINX_MIGRATION_FILE" "$NGINX_SITE"
   rm -f "$NGINX_MIGRATION_FILE"
+fi
+if ! grep -qF 'location = /api/v1/backups' "$NGINX_SITE"; then
+  NGINX_BACKUP_FILE="$(mktemp)"
+  awk -v upstream="$UPSTREAM" '
+    /^[[:space:]]*location \/[[:space:]]*\{/ {
+      print "    location = /api/v1/backups {"
+      print "        client_max_body_size 40m;"
+      print "        proxy_request_buffering off;"
+      print "        proxy_read_timeout 150s;"
+      print "        proxy_set_header X-Forwarded-Proto $scheme;"
+      print "        proxy_pass http://" upstream ";"
+      print "    }"
+    }
+    { print }
+  ' "$NGINX_SITE" > "$NGINX_BACKUP_FILE"
+  install -m 0644 "$NGINX_BACKUP_FILE" "$NGINX_SITE"
+  rm -f "$NGINX_BACKUP_FILE"
 fi
 log "Restarting services"
 systemctl enable "$SERVICE_NAME" >/dev/null

@@ -7,6 +7,7 @@ const https = require("https");
 const path = require("path");
 const crypto = require("crypto");
 const { URL } = require("url");
+const { createBackupRelay } = require("./backup-relay");
 
 const host = process.env.HOST || "0.0.0.0";
 const port = Number(process.env.PORT || "80");
@@ -150,6 +151,25 @@ function nodeConfigs() {
   return configs;
 }
 
+let backupRelay;
+function getBackupRelay() {
+  if (!backupRelay) backupRelay = createBackupRelay({
+    directory: process.env.BACKUP_QUEUE_DIR || "/var/lib/wg-captive-portal/backups",
+    getNodes: nodeConfigs,
+    getTelegram: () => ({
+      botToken: process.env.TELEGRAM_BOT_TOKEN || "",
+      chatId: process.env.TELEGRAM_CHAT_ID || "",
+    }),
+  });
+  return backupRelay;
+}
+const backupTimer = setInterval(() => {
+  if (!process.env.TELEGRAM_BOT_TOKEN || !process.env.TELEGRAM_CHAT_ID) return;
+  try { getBackupRelay().tick().catch(() => console.error("Backup queue processing failed")); }
+  catch { console.error("Backup queue unavailable"); }
+}, 5000);
+backupTimer.unref();
+
 function cookieValue(req, key) {
   const cookie = String(req.headers.cookie || "");
   for (const part of cookie.split(";")) {
@@ -268,7 +288,7 @@ function adminPage() {
         <label>API token<input id="token" name="token" placeholder="De trong neu giu token cu"></label>
         <button type="submit">Save node</button>
       </form>
-      <div id="nodeList" class="table"></div>
+      <div id="nodeList" class="table"></div><p id="backupQueue" class="muted"></p>
     </section>
   </div>
   <div id="toast" class="toast"></div>
@@ -278,7 +298,7 @@ function adminPage() {
     async function api(url,options){const res=await fetch(url,{headers:{'Content-Type':'application/json'},...options});const data=await res.json();if(!res.ok||data.ok===false)throw new Error(data.error||'Request failed');return data}
     function render(nodes){const box=$('nodeList');if(!nodes.length){box.innerHTML='<div class="muted">Chua co node nao.</div>';return}box.innerHTML=nodes.map((n)=>'<div class="row"><div><div class="name">'+escapeHtml(n.name)+'</div><div class="muted">'+escapeHtml(n.updatedAt||'')+'</div></div><div>'+escapeHtml(n.baseUrl)+'</div><div class="muted">Token: '+escapeHtml(n.tokenPrefix||'none')+'</div><div><button class="ghost edit" data-name="'+escapeHtml(n.name)+'" data-url="'+escapeHtml(n.baseUrl)+'">Edit</button> <button class="danger del" data-name="'+escapeHtml(n.name)+'">Delete</button></div></div>').join('')}
     function escapeHtml(v){return String(v||'').replace(/[&<>"']/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-    async function load(){const data=await api('/admin/api/nodes');render(data.nodes||[])}
+    async function load(){const data=await api('/admin/api/nodes');render(data.nodes||[]);const backups=await api('/admin/api/backups');$('backupQueue').textContent='Backup queue: '+backups.pending+' pending / '+backups.sent+' sent (30 days)'}
     $('nodeForm').addEventListener('submit',async(e)=>{e.preventDefault();const payload=Object.fromEntries(new FormData(e.target).entries());try{const data=await api('/admin/api/nodes',{method:'POST',body:JSON.stringify(payload)});render(data.nodes||[]);$('token').value='';toast('Da luu node')}catch(error){toast(error.message)}})
     $('nodeList').addEventListener('click',async(e)=>{const edit=e.target.closest('.edit');const del=e.target.closest('.del');if(edit){$('name').value=edit.dataset.name;$('baseUrl').value=edit.dataset.url;$('token').value='';$('name').focus();return}if(del){if(!confirm('Xoa node '+del.dataset.name+'?'))return;try{const data=await api('/admin/api/nodes/'+encodeURIComponent(del.dataset.name),{method:'DELETE'});render(data.nodes||[]);toast('Da xoa node')}catch(error){toast(error.message)}}})
     load().catch((error)=>toast(error.message));
@@ -307,6 +327,9 @@ async function handleAdmin(req, res, url) {
     return res.end();
   }
   if (!isAdminAuthed(req)) return sendHtml(res, loginPage());
+  if (req.method === "GET" && url.pathname === "/admin/api/backups") {
+    return sendJson(res, 200, { ok: true, ...getBackupRelay().stats() });
+  }
   if (req.method === "GET" && url.pathname === "/admin/api/nodes") {
     return sendJson(res, 200, { ok: true, nodes: loadStoredNodes().map(publicNode) });
   }
@@ -342,6 +365,22 @@ async function handlePortal(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   try {
+    if (url.pathname === "/api/v1/backups") {
+      if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "Use POST" });
+      // Trust TLS termination only from our loopback reverse proxy.
+      const localProxy = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
+      if (!localProxy || req.headers["x-forwarded-proto"] !== "https") {
+        res.setHeader("Connection", "close");
+        return sendJson(res, 403, { ok: false, error: "HTTPS reverse proxy required" });
+      }
+      try {
+        const backup = await getBackupRelay().receive(req);
+        return sendJson(res, 202, { ok: true, backup });
+      } catch (error) {
+        res.setHeader("Connection", "close");
+        return sendJson(res, error.status || 500, { ok: false, error: error.status ? error.message : "Backup upload failed" });
+      }
+    }
     if (url.pathname === "/noti" || url.pathname === "/noti/") return sendHtml(res, notiHtml);
     if (isAdminPath(url)) return await handleAdmin(req, res, url);
     return await handlePortal(req, res, url);
@@ -356,3 +395,4 @@ server.listen(port, host, () => {
 });
 
 module.exports = server;
+server.on("close", () => clearInterval(backupTimer));

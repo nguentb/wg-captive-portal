@@ -1,5 +1,64 @@
 # wg-captive-portal
 
+## Backup tu node qua portal den Telegram
+
+Portal nhan file tu node qua HTTPS, luu vao hang doi tren dia, sau do gui Telegram.
+Node khong can truy cap Telegram va khong can doi routing VPN/captive.
+
+Sau khi cai/update portal va bat HTTPS:
+
+```bash
+sudo touch /etc/wg-captive-portal-backup.env
+sudo chmod 0600 /etc/wg-captive-portal-backup.env
+sudo nano /etc/wg-captive-portal-backup.env
+```
+
+Noi dung file:
+
+```dotenv
+TELEGRAM_BOT_TOKEN=BOT_TOKEN_CUA_BAN
+TELEGRAM_CHAT_ID=CHAT_ID_CUA_BAN
+BACKUP_QUEUE_DIR=/var/lib/wg-captive-portal/backups
+```
+
+Chay `sudo systemctl restart wg-captive-portal`. Bot phai co quyen gui vao chat dich.
+Bot token chi can luu tren portal; file env khong bi installer/update ghi de.
+
+Trong portal `/admin`, dang ky node voi dung Server name va node API token nhu
+luong captive hien co. Tren node (agent moi), vao Settings:
+
+- Server name: trung chinh xac ten node da dang ky tren portal.
+- Portal URL: domain HTTPS cua portal hien tai.
+- Backup delivery: `Via portal server`.
+- Portal node API token: token API cua node da luu trong portal, khong phai bot token.
+- Bat `Send backup to Telegram`; chon lich auto backup neu can.
+
+Token nay duoc dung hai chieu giua node/portal; khong dung chung mot token cho nhieu
+node. Doi token o ca hai noi khi thu hoi. O token de trong khi Save se giu gia tri cu.
+Giao dien agent khong tra lai token upload da luu.
+
+API: `POST /api/v1/backups`, Bearer node token, body gzip nhi phan, cac header
+`X-Backup-Node`, `X-Backup-Filename`, `X-Backup-Sha256` va `Content-Length`.
+Chi chap nhan HTTPS qua reverse proxy loopback; server khong tin header TLS tu
+dia chi ngoai. Installer/update/SSL script cai nginx location rieng, gioi han 40 MiB.
+Khong public cong backend 8080.
+
+Phan hoi `202 queued` chi co nghia portal da luu file, chua phai Telegram da nhan.
+Portal gui tuan tu, toi da mot file moi 5 giay; that bai thi thu lai sau 30, 60,
+120 giay... toi da 15 phut giua cac lan, ke ca sau restart. Gioi han hang doi
+512 MiB va 500 file pending; day hang doi thi tu choi upload, khong xoa file cu.
+File portal duoc xoa sau khi Telegram xac nhan, bien nhan chong trung luu 30 ngay.
+Khi timeout ngay sau Telegram da nhan hoac portal crash o thoi diem do, van co the
+co ban gui trung (at-least-once), khong cam ket exactly-once.
+
+Trang `/admin` hien so file pending/sent; `GET /admin/api/backups` yeu cau dang nhap.
+Node van giu backup local neu upload loi; khong tu fallback gui Telegram truc tiep.
+Hang doi va file env nam ngoai thu muc ung dung, khong bi update xoa.
+Backup chua khoa VPN va thong tin nhay cam: HTTPS chi bao ve duong truyen,
+khong ma hoa file luu tren dia hay ma hoa dau cuoi tren Telegram.
+
+Kiem thu local: `npm test` (khong gui Telegram that).
+
 Web HTTP/HTTPS rieng cho captive portal. Dung mot domain duy nhat: trang user o `/`, admin quan ly node o `/admin`.
 
 - `domain.com`: portal cho user het han
