@@ -10,6 +10,7 @@ DOMAIN="${DOMAIN:-}"
 EMAIL="${EMAIL:-}"
 CLOUDFLARE_TOKEN="${CLOUDFLARE_TOKEN:-}"
 STAGING="${STAGING:-0}"
+RENEW_HOOK="${RENEW_HOOK:-/etc/letsencrypt/renewal-hooks/deploy/wg-captive-portal-nginx-reload}"
 
 log() {
   printf '[ssl-install] %s\n' "$*"
@@ -153,6 +154,15 @@ server {
         proxy_pass http://${UPSTREAM};
     }
 
+    location = /admin/control/stream {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$http_host;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 75s;
+        proxy_pass http://${UPSTREAM};
+    }
     location / {
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
@@ -182,6 +192,15 @@ server {
         proxy_pass http://${UPSTREAM};
     }
 
+    location = /admin/control/stream {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$http_host;
+        proxy_set_header X-Forwarded-Proto \$scheme;
+        proxy_read_timeout 75s;
+        proxy_pass http://${UPSTREAM};
+    }
     location / {
         proxy_http_version 1.1;
         proxy_set_header Host \$host;
@@ -194,6 +213,14 @@ server {
 EOF
 
 ln -sfn "$NGINX_SITE" "$NGINX_ENABLED"
+install -d -m 0755 "$(dirname "$RENEW_HOOK")"
+cat > "$RENEW_HOOK" <<'EOF'
+#!/usr/bin/env bash
+set -e
+nginx -t
+systemctl reload nginx
+EOF
+chmod 0755 "$RENEW_HOOK"
 
 log "Testing and reloading nginx"
 nginx -t

@@ -75,7 +75,7 @@ done
 if command -v apt-get >/dev/null 2>&1; then
   log "Ensuring required packages"
   apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl tar nginx nodejs
+  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl tar nginx nodejs npm
 fi
 
 command -v curl >/dev/null 2>&1 || fail "curl is required"
@@ -93,7 +93,18 @@ curl -fsSL "$TARBALL_URL" -o "$TMP_DIR/source.tar.gz"
 tar -xzf "$TMP_DIR/source.tar.gz" -C "$TMP_DIR"
 SRC_DIR="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 [[ -n "$SRC_DIR" && -f "$SRC_DIR/server.js" && -f "$SRC_DIR/index.html" && -f "$SRC_DIR/noti.html" ]] || fail "Downloaded archive is not wg-captive-portal"
+node --check "$SRC_DIR/server.js"
 node --check "$SRC_DIR/backup-relay.js"
+node --check "$SRC_DIR/portal-backup.js"
+npm ci --omit=dev --prefix "$SRC_DIR"
+
+BACKUP_DIR="$TMP_DIR/previous"
+install -d -m 0700 "$BACKUP_DIR"
+for name in index.html noti.html server.js backup-relay.js portal-backup.js package.json package-lock.json; do
+  [[ -f "$INSTALL_DIR/$name" ]] && cp -a "$INSTALL_DIR/$name" "$BACKUP_DIR/$name"
+done
+[[ -d "$INSTALL_DIR/control" ]] && cp -a "$INSTALL_DIR/control" "$BACKUP_DIR/control"
+[[ -d "$INSTALL_DIR/node_modules/ws" ]] && cp -a "$INSTALL_DIR/node_modules/ws" "$BACKUP_DIR/ws"
 
 log "Updating application files in ${INSTALL_DIR}"
 install -d -m 0755 "$INSTALL_DIR"
@@ -101,7 +112,13 @@ install -m 0644 "$SRC_DIR/index.html" "$INSTALL_DIR/index.html"
 install -m 0644 "$SRC_DIR/noti.html" "$INSTALL_DIR/noti.html"
 install -m 0755 "$SRC_DIR/server.js" "$INSTALL_DIR/server.js"
 install -m 0644 "$SRC_DIR/backup-relay.js" "$INSTALL_DIR/backup-relay.js"
+install -m 0644 "$SRC_DIR/portal-backup.js" "$INSTALL_DIR/portal-backup.js"
+install -d -m 0755 "$INSTALL_DIR/control"
+install -m 0644 "$SRC_DIR/control/"* "$INSTALL_DIR/control/"
 install -m 0644 "$SRC_DIR/package.json" "$INSTALL_DIR/package.json"
+install -m 0644 "$SRC_DIR/package-lock.json" "$INSTALL_DIR/package-lock.json"
+install -d -m 0755 "$INSTALL_DIR/node_modules"
+cp -a "$SRC_DIR/node_modules/ws" "$INSTALL_DIR/node_modules/"
 install -m 0755 "$SRC_DIR/scripts/ssl-install.sh" /usr/local/sbin/ssl-install
 install -m 0755 "$SRC_DIR/scripts/portal-update.sh" /usr/local/sbin/portal-update
 install -m 0755 "$SRC_DIR/scripts/portal-uninstall.sh" /usr/local/sbin/portal-uninstall
@@ -163,9 +180,47 @@ if ! grep -qF 'location = /api/v1/backups' "$NGINX_SITE"; then
   install -m 0644 "$NGINX_BACKUP_FILE" "$NGINX_SITE"
   rm -f "$NGINX_BACKUP_FILE"
 fi
+if ! grep -qF 'location = /admin/control/stream' "$NGINX_SITE"; then
+  NGINX_STREAM_FILE="$(mktemp)"
+  awk -v upstream="$UPSTREAM" '
+    /^[[:space:]]*location \/[[:space:]]*\{/ {
+      print "    location = /admin/control/stream {"
+      print "        proxy_http_version 1.1;"
+      print "        proxy_set_header Upgrade $http_upgrade;"
+      print "        proxy_set_header Connection \"upgrade\";"
+      print "        proxy_set_header Host $http_host;"
+      print "        proxy_set_header X-Forwarded-Proto $scheme;"
+      print "        proxy_read_timeout 75s;"
+      print "        proxy_pass http://" upstream ";"
+      print "    }"
+    }
+    { print }
+  ' "$NGINX_SITE" > "$NGINX_STREAM_FILE"
+  install -m 0644 "$NGINX_STREAM_FILE" "$NGINX_SITE"
+  rm -f "$NGINX_STREAM_FILE"
+fi
 log "Restarting services"
 systemctl enable "$SERVICE_NAME" >/dev/null
 systemctl restart "$SERVICE_NAME"
+HEALTH_OK=0
+for _ in {1..10}; do
+  if curl -fsS "http://${UPSTREAM}/" >/dev/null; then
+    HEALTH_OK=1
+    break
+  fi
+  sleep 1
+done
+if [[ "$HEALTH_OK" != "1" ]]; then
+  log "Health check failed; restoring previous application files"
+  for name in index.html noti.html server.js backup-relay.js portal-backup.js package.json package-lock.json; do
+    rm -f "$INSTALL_DIR/$name"
+    [[ -f "$BACKUP_DIR/$name" ]] && cp -a "$BACKUP_DIR/$name" "$INSTALL_DIR/$name"
+  done
+  if [[ -d "$BACKUP_DIR/control" ]]; then cp -a "$BACKUP_DIR/control/." "$INSTALL_DIR/control/"; fi
+  if [[ -d "$BACKUP_DIR/ws" ]]; then cp -a "$BACKUP_DIR/ws/." "$INSTALL_DIR/node_modules/ws/"; fi
+  systemctl restart "$SERVICE_NAME" || true
+  fail "Updated portal failed local HTTP health check and was rolled back"
+fi
 if command -v nginx >/dev/null 2>&1; then
   nginx -t
   systemctl reload nginx

@@ -39,8 +39,9 @@ test("existing portal serves captive pages, protects backup ingress/admin and ac
       "X-Backup-Filename": "test.tar.gz", "Content-Length": bytes.length };
     assert.equal((await request("/api/v1/backups", headers, bytes)).code, 403);
     assert.equal((await request("/api/v1/backups", { ...headers, "X-Forwarded-Proto": "https" }, bytes)).code, 202);
-    const signature = crypto.createHmac("sha256", "session-secret").update("admin").digest("hex");
-    const result = await request("/admin/api/backups", { Cookie: "portal_admin=admin." + signature });
+    const session = "admin." + (Math.floor(Date.now() / 1000) + 3600);
+    const signature = crypto.createHmac("sha256", "session-secret").update(session).digest("hex");
+    const result = await request("/admin/api/backups", { Cookie: "portal_admin=" + session + "." + signature });
     assert.equal(JSON.parse(result.body).pending, 1);
     assert.doesNotMatch(result.body, /node-secret|test-bot/);
   } finally {

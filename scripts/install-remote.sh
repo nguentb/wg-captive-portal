@@ -100,7 +100,7 @@ fi
 if command -v apt-get >/dev/null 2>&1; then
   log "Installing dependencies with apt-get"
   apt-get update
-  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl tar nginx nodejs
+  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl tar nginx nodejs npm
 else
   log "apt-get not found; assuming curl, tar, nginx and nodejs are installed"
 fi
@@ -121,7 +121,10 @@ curl -fsSL "$TARBALL_URL" -o "$TMP_DIR/source.tar.gz"
 tar -xzf "$TMP_DIR/source.tar.gz" -C "$TMP_DIR"
 SRC_DIR="$(find "$TMP_DIR" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
 [[ -n "$SRC_DIR" && -f "$SRC_DIR/server.js" && -f "$SRC_DIR/index.html" && -f "$SRC_DIR/noti.html" ]] || fail "Downloaded archive is not wg-captive-portal"
+node --check "$SRC_DIR/server.js"
 node --check "$SRC_DIR/backup-relay.js"
+node --check "$SRC_DIR/portal-backup.js"
+npm ci --omit=dev --prefix "$SRC_DIR"
 
 log "Installing files to ${INSTALL_DIR}"
 install -d -m 0755 "$INSTALL_DIR"
@@ -129,7 +132,13 @@ install -m 0644 "$SRC_DIR/index.html" "$INSTALL_DIR/index.html"
 install -m 0644 "$SRC_DIR/noti.html" "$INSTALL_DIR/noti.html"
 install -m 0755 "$SRC_DIR/server.js" "$INSTALL_DIR/server.js"
 install -m 0644 "$SRC_DIR/backup-relay.js" "$INSTALL_DIR/backup-relay.js"
+install -m 0644 "$SRC_DIR/portal-backup.js" "$INSTALL_DIR/portal-backup.js"
+install -d -m 0755 "$INSTALL_DIR/control"
+install -m 0644 "$SRC_DIR/control/"* "$INSTALL_DIR/control/"
 install -m 0644 "$SRC_DIR/package.json" "$INSTALL_DIR/package.json"
+install -m 0644 "$SRC_DIR/package-lock.json" "$INSTALL_DIR/package-lock.json"
+install -d -m 0755 "$INSTALL_DIR/node_modules"
+cp -a "$SRC_DIR/node_modules/ws" "$INSTALL_DIR/node_modules/"
 install -m 0755 "$SRC_DIR/scripts/ssl-install.sh" /usr/local/sbin/ssl-install
 install -m 0755 "$SRC_DIR/scripts/portal-update.sh" /usr/local/sbin/portal-update
 install -m 0755 "$SRC_DIR/scripts/portal-uninstall.sh" /usr/local/sbin/portal-uninstall
@@ -143,6 +152,7 @@ Environment=PORT=$(systemd_env_value "$PORT_VALUE")
 Environment=ADMIN_PASSWORD=$(systemd_env_value "$ADMIN_PASSWORD")
 Environment=NODE_STORE=$(systemd_env_value "$NODE_STORE")
 EOF
+chmod 0600 "/etc/systemd/system/${SERVICE_NAME}.service.d/override.conf"
 
 log "Configuring nginx"
 install -d -m 0755 /etc/nginx/sites-available /etc/nginx/sites-enabled
@@ -159,6 +169,15 @@ log "Starting services"
 systemctl daemon-reload
 systemctl enable "$SERVICE_NAME" >/dev/null
 systemctl restart "$SERVICE_NAME"
+HEALTH_HOST="$HOST_VALUE"
+[[ "$HEALTH_HOST" == "0.0.0.0" || "$HEALTH_HOST" == "::" ]] && HEALTH_HOST="127.0.0.1"
+for _ in {1..10}; do
+  if curl -fsS "http://${HEALTH_HOST}:${PORT_VALUE}/" >/dev/null; then
+    break
+  fi
+  sleep 1
+done
+curl -fsS "http://${HEALTH_HOST}:${PORT_VALUE}/" >/dev/null || fail "Portal service did not pass its local HTTP health check"
 systemctl enable --now nginx >/dev/null
 nginx -t
 systemctl reload nginx

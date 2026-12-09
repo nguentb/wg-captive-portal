@@ -8,6 +8,7 @@ NGINX_SITE="${NGINX_SITE:-/etc/nginx/sites-available/wg-captive-portal}"
 NGINX_ENABLED="${NGINX_ENABLED:-/etc/nginx/sites-enabled/wg-captive-portal}"
 CREDENTIALS_FILE="${CLOUDFLARE_CREDENTIALS:-/etc/letsencrypt/wg-captive-cloudflare.ini}"
 DOMAIN="${DOMAIN:-}"
+RENEW_HOOK="${RENEW_HOOK:-/etc/letsencrypt/renewal-hooks/deploy/wg-captive-portal-nginx-reload}"
 YES=0
 PURGE_DATA=0
 PURGE_SSL=0
@@ -115,8 +116,9 @@ if [[ "$PURGE_SSL" == "1" ]]; then
   elif [[ -z "$DOMAIN" ]]; then
     log "Skipping certbot certificate delete because --domain was not provided"
   fi
-  log "Removing Cloudflare credentials"
+  log "Removing Cloudflare credentials and renewal hook"
   rm -f "$CREDENTIALS_FILE"
+  rm -f "$RENEW_HOOK"
 else
   log "Keeping SSL certificates and credentials"
 fi

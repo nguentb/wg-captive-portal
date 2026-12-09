@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WireGuard Control</title>
+  <link rel="stylesheet" href="/admin/control/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <button id="sidebarOpen" class="hamburger sidebar-open" type="button" aria-label="Mở menu"><span></span><span></span><span></span></button>
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+  <aside class="sidebar">
+    <div class="sidebar-brand"><button id="sidebarToggle" class="hamburger" type="button" aria-label="Đóng menu"><span></span><span></span><span></span></button><strong>WireGuard Control</strong></div>
+    <div class="side-group"><button class="tab active" type="button" data-view="captive">Captive</button><button class="tab" type="button" data-view="servers">Servers</button><button class="tab" type="button" data-view="backup">Backup</button></div>
+  </aside>
+  <div class="main-shell"><main class="content">
+    <div id="connectionError" class="connection-error" role="status"></div>
+    <section id="clientsTab">
+      <div class="section-head"><div class="captive-heading"><h1>Captive</h1><input id="clientSearch" class="client-search" type="search" placeholder="Tìm theo tên user…" aria-label="Tìm theo tên user"></div>
+        <div class="section-actions"><button id="refreshSnapshot" class="ghost compact" type="button">Làm mới</button><button id="clientSyncBtn" class="ghost compact" type="button">Đồng bộ client</button><button id="expiryCheckBtn" class="ghost compact" type="button">Kiểm tra hết hạn</button></div>
+      </div>
+      <div class="filters">
+        <button class="filter-pill active" data-filter="all">Total <span id="countAll">0</span></button>
+        <button class="filter-pill" data-filter="active">Active <span id="countActive">0</span></button>
+        <button class="filter-pill" data-filter="expired">Expired <span id="countExpired">0</span></button>
+        <button class="filter-pill" data-filter="disabled">Disabled <span id="countDisabled">0</span></button>
+        <button class="filter-pill" data-filter="missing">Đã xóa <span id="countMissing">0</span></button>
+      </div>
+      <p id="snapshotStatus" role="status"></p>
+      <div id="clientList" class="client-list"></div>
+    </section>
+    <section id="serversTab" class="hidden">
+      <div class="section-head"><div><h1>Servers</h1><p>Quản lý các server trên portal.</p></div><button id="addServer" class="primary" type="button">+ Server</button></div>
+      <p id="serverNote"></p>
+      <div id="serverList" class="client-list"></div>
+      <p id="backupQueue"></p>
+      <form method="post" action="/admin/logout"><button class="ghost" type="submit">Đăng xuất</button></form>
+    </section>
+    <section id="backupTab" class="hidden">
+      <div class="section-head"><div><h1>Backup</h1><p>Quản lý backup từ các node qua portal.</p></div><button id="refreshBackup" type="button" class="ghost compact">Làm mới</button></div>
+      <details class="backup-panel" open>
+        <summary><h2>Cấu hình Telegram</h2></summary>
+        <p id="backupTelegramStatus" role="status"></p>
+        <form id="backupTelegramForm" class="backup-config-form">
+          <label>Bot token<input name="botToken" type="password" autocomplete="new-password" placeholder="Để trống để giữ token hiện tại"></label>
+          <label>Chat ID<input name="chatId" type="text" inputmode="text" required placeholder="Ví dụ: -1001234567890"></label>
+          <button type="submit" class="primary compact">Lưu cấu hình</button>
+        </form>
+        <p id="backupTelegramError" role="status"></p>
+      </details>
+      <details class="backup-panel" open>
+        <summary><h2>Portal backup</h2></summary>
+        <p>Tự động lúc 02:00 theo giờ máy chủ · giữ tối đa 7 ngày gần nhất.</p>
+        <div class="portal-backup-actions">
+          <button id="portalBackupNow" type="button" class="primary compact">Backup ngay</button>
+          <label class="ghost compact portal-upload">Chọn file khôi phục<input id="portalBackupUpload" type="file" accept=".gz,application/gzip" hidden></label>
+        </div>
+        <p id="portalBackupError" role="status"></p>
+        <div id="portalBackupList" class="backup-history"></div>
+      </details>
+      <details class="backup-panel" open>
+        <summary><h2>Node backup</h2></summary>
+        <div id="backupNodeList" class="client-list"></div>
+      </details>
+      <details class="backup-panel" open>
+        <summary><h2>Hàng đợi và lịch sử</h2></summary>
+        <p id="backupSummary"></p>
+        <div id="backupHistory" class="backup-history"></div>
+      </details>
+    </section>
+  </main><footer class="footer">Powered by Đại An VPN</footer></div>
+</div>
+<div id="toast" role="status"></div>
+<dialog id="serverDialog">
+  <form id="serverForm">
+    <h2 id="serverDialogTitle">Thêm server</h2>
+    <label>Tên server<input name="name" required pattern="[A-Za-z0-9_.-]+"></label>
+    <label>URL server API<input name="baseUrl" type="url" required placeholder="https://wg.example.com:51822"></label>
+    <label>API token<input name="token" type="password" autocomplete="new-password" placeholder="Để trống khi sửa để giữ token cũ"></label>
+    <p id="serverFormError" role="status"></p>
+    <div class="dialog-actions"><button id="cancelServer" class="ghost" type="button">Hủy</button><button class="primary" type="submit">Lưu</button></div>
+  </form>
+</dialog>
+<dialog id="backupNodeDialog">
+  <form id="backupNodeForm">
+    <h2 id="backupNodeTitle">Cấu hình backup</h2>
+    <label>Nơi gửi<select name="delivery"><option value="portal">Qua portal</option><option value="direct">Trực tiếp tới Telegram của node</option></select></label>
+    <p id="backupPortalInfo"></p>
+    <label class="backup-check"><input name="enabled" type="checkbox"> Gửi backup lên Telegram</label>
+    <label class="backup-check"><input name="autoEnabled" type="checkbox"> Bật backup tự động</label>
+    <label>Giờ backup (HH:MM, cách nhau bằng dấu phẩy)<input name="times" type="text" placeholder="02:00, 14:00"></label>
+    <p id="backupNodeError" role="status"></p>
+    <div class="dialog-actions"><button id="cancelBackupNode" class="ghost" type="button">Hủy</button><button class="primary" type="submit">Lưu</button></div>
+  </form>
+</dialog>
+<script src="/admin/control/captive.js"></script>
+<script src="/admin/control/app.js"></script>
+</body>
+</html>

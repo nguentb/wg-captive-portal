@@ -73,10 +73,12 @@ test("authenticates registered nodes, bounds input, verifies SHA and never extra
   assert.equal((await f.upload({ "X-Backup-Sha256": "0".repeat(64) })).code, 400);
   assert.equal((await f.upload({}, Buffer.from("invalid"))).code, 400);
   assert.equal((await f.upload({ "Content-Length": 41 * 1024 * 1024 })).code, 413);
-  f.configured(false);
-  assert.equal((await f.upload()).code, 503);
   assert.equal(f.relay.stats().pending, 0);
   assert.deepEqual(fs.readdirSync(f.directory), []);
+  f.configured(false);
+  assert.equal((await f.upload()).code, 202);
+  assert.equal(f.relay.stats().pending, 1);
+  assert.equal(f.relay.latest()[0].node, "ru");
 });
 
 test("acknowledges durable queue, persists retries/restarts and deduplicates by node and content", async (t) => {
@@ -86,6 +88,8 @@ test("acknowledges durable queue, persists retries/restarts and deduplicates by 
   assert.equal(first.backup.state, "queued");
   assert.equal(f.calls.length, 0);
   assert.equal(f.relay.stats().bytes, body.length);
+  assert.equal(f.relay.list()[0].node, "ru");
+  assert.equal(f.relay.list()[0].sentAt, null);
   const repeat = await f.upload();
   assert.equal(repeat.backup.duplicate, true);
   assert.equal(repeat.backup.id, first.backup.id);
@@ -94,6 +98,8 @@ test("acknowledges durable queue, persists retries/restarts and deduplicates by 
   await f.relay.tick();
   assert.equal(f.calls.length, 1);
   assert.equal(f.relay.stats().pending, 1);
+  assert.equal(f.relay.list()[0].attempts, 1);
+  assert.ok(f.relay.list()[0].nextAttempt);
   f.fail(false);
   await f.relay.tick();
   assert.equal(f.calls.length, 1);
@@ -101,8 +107,9 @@ test("acknowledges durable queue, persists retries/restarts and deduplicates by 
   f.restart();
   await f.relay.tick();
   assert.equal(f.relay.stats().sent, 1);
+  assert.ok(f.relay.list()[0].sentAt);
   assert.equal(f.relay.stats().bytes, 0);
-  assert.equal(fs.existsSync(path.join(f.directory, first.backup.id, "backup.tar.gz")), false);
+  assert.equal(fs.existsSync(path.join(f.directory, first.backup.id, "backup.tar.gz")), true);
   assert.equal((await f.upload()).backup.state, "sent");
   await f.relay.tick();
   assert.equal(f.calls.length, 2);
@@ -112,7 +119,7 @@ test("acknowledges durable queue, persists retries/restarts and deduplicates by 
   await f.relay.tick();
   // Tick may send another node first; expiry is applied on the next pass too.
   await f.relay.tick();
-  assert.equal(fs.existsSync(path.join(f.directory, first.backup.id)), false);
+  assert.equal(fs.existsSync(path.join(f.directory, first.backup.id, "backup.tar.gz")), true);
 });
 
 test("disk quota refuses new jobs without discarding queued backups", async (t) => {
@@ -120,8 +127,52 @@ test("disk quota refuses new jobs without discarding queued backups", async (t) 
   const folder = path.join(f.directory, "a".repeat(16) + "-" + "b".repeat(64));
   fs.mkdirSync(folder);
   fs.writeFileSync(path.join(folder, "job.json"), JSON.stringify({ size: 500 * 1024 * 1024, node: "ru" }));
+  fs.writeFileSync(path.join(folder, "backup.tar.gz"), "x");
   assert.equal((await f.upload()).code, 507);
   assert.equal(f.relay.stats().pending, 1);
+});
+
+test("retains the newest verified backup for each node across restarts", async (t) => {
+  const f = await fixture(t);
+  const first = await f.upload({ "X-Backup-Filename": "wg-2026-01-01T10-00-00-000Z.tar.gz" });
+  await f.relay.tick();
+  const newerBody = zlib.gzipSync(Buffer.from("newer backup"));
+  const newerDigest = crypto.createHash("sha256").update(newerBody).digest("hex");
+  const newerName = "wg-2026-01-02T10-00-00-000Z.tar.gz";
+  const bad = await f.upload({ "X-Backup-Sha256": "0".repeat(64), "X-Backup-Filename": newerName }, newerBody);
+  assert.equal(bad.code, 400);
+  assert.equal(f.relay.latest()[0].id, first.backup.id);
+  const newer = await f.upload({ "X-Backup-Sha256": newerDigest, "X-Backup-Filename": newerName }, newerBody);
+  assert.equal(newer.code, 202);
+  assert.equal(f.relay.latest()[0].id, newer.backup.id);
+  assert.equal(fs.existsSync(path.join(f.directory, first.backup.id, "backup.tar.gz")), false);
+  f.restart();
+  const latest = f.relay.openLatest("ru");
+  try { assert.deepEqual(fs.readFileSync(latest.fd), newerBody); }
+  finally { fs.closeSync(latest.fd); }
+  const olderRetry = await f.upload({ "X-Backup-Filename": "wg-2026-01-01T10-00-00-000Z.tar.gz" });
+  assert.equal(olderRetry.backup.duplicate, true);
+  assert.equal(f.relay.latest()[0].id, newer.backup.id);
+  const other = await f.upload({ Authorization: "Bearer secret-other", "X-Backup-Node": "other" });
+  assert.equal(f.relay.latest().find(item => item.node === "other").id, other.backup.id);
+});
+
+test("keeps queued files until delivered and does not replace newer backups with older uploads", async (t) => {
+  const f = await fixture(t);
+  const recentName = "wg-2026-01-03T10-00-00-000Z.tar.gz";
+  const olderName = "wg-2026-01-02T10-00-00-000Z.tar.gz";
+  const recent = await f.upload({ "X-Backup-Filename": recentName });
+  const older = await f.upload({ "X-Backup-Filename": olderName });
+  assert.notEqual(recent.backup.id, older.backup.id);
+  assert.equal(f.relay.latest()[0].id, recent.backup.id);
+  assert.equal(f.relay.stats().pending, 2);
+  assert.equal(fs.existsSync(path.join(f.directory, older.backup.id, "backup.tar.gz")), true);
+  await f.relay.tick();
+  await f.relay.tick();
+  assert.equal(f.relay.stats().pending, 0);
+  assert.equal(f.relay.latest()[0].id, recent.backup.id);
+  assert.equal(fs.existsSync(path.join(f.directory, older.backup.id, "backup.tar.gz")), false);
+  assert.equal(fs.existsSync(path.join(f.directory, recent.backup.id, "backup.tar.gz")), true);
 });
 
 test("aborted upload cleans staging data and releases the per-node upload lock", async (t) => {
