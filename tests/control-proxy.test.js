@@ -156,6 +156,14 @@ test("portal control proxies authenticated node operations and rejects untrusted
       }
       return messages.find(message => message.id === id);
     }
+    await new Promise(resolve => setTimeout(resolve, 50));
+    const targetBeforeRefresh = nodeRequests, otherBeforeRefresh = otherNodeRequests;
+    const refresh = await command("refresh-node", "POST", "/admin/api/control/servers/node1/refresh", {});
+    assert.equal(refresh?.status, 202);
+    for (let attempt = 0; attempt < 100 && nodeRequests === targetBeforeRefresh; attempt++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(nodeRequests, targetBeforeRefresh + 1, "refresh must contact the requested node once");
+    assert.equal(otherNodeRequests, otherBeforeRefresh, "refresh must not contact other nodes");
+    assert.equal((await command("refresh-missing", "POST", "/admin/api/control/servers/absent/refresh", {}))?.status, 404);
     const add = await command("add", "POST", "/admin/api/control/servers",
       { name: "node3", baseUrl: "http://localhost:9", token: "new-secret", edit: false });
     assert.equal(add?.status, 200);

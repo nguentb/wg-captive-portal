@@ -18,14 +18,14 @@
     <div id="connectionError" class="connection-error" role="status"></div>
     <section id="clientsTab">
       <div class="section-head"><div class="captive-heading"><h1>Captive</h1><input id="clientSearch" class="client-search" type="search" placeholder="Tìm theo tên user…" aria-label="Tìm theo tên user"></div>
-        <div class="section-actions"><button id="refreshSnapshot" class="ghost compact" type="button">Làm mới</button><button id="clientSyncBtn" class="ghost compact" type="button">Đồng bộ client</button><button id="expiryCheckBtn" class="ghost compact" type="button">Kiểm tra hết hạn</button></div>
+        <div class="section-actions"><button id="refreshSnapshot" class="ghost compact" type="button">Làm mới</button><button id="clientSyncBtn" class="ghost compact" type="button" aria-label="Đồng bộ client"><span class="desktop-label">Đồng bộ client</span><span class="mobile-label">Đồng bộ</span></button><button id="expiryCheckBtn" class="ghost compact" type="button" aria-label="Kiểm tra hết hạn"><span class="desktop-label">Kiểm tra hết hạn</span><span class="mobile-label">Hết hạn</span></button></div>
       </div>
-      <div class="filters">
-        <button class="filter-pill active" data-filter="all">Total <span id="countAll">0</span></button>
-        <button class="filter-pill" data-filter="active">Active <span id="countActive">0</span></button>
-        <button class="filter-pill" data-filter="expired">Expired <span id="countExpired">0</span></button>
-        <button class="filter-pill" data-filter="disabled">Disabled <span id="countDisabled">0</span></button>
-        <button class="filter-pill" data-filter="missing">Đã xóa <span id="countMissing">0</span></button>
+      <div class="filters" id="clientFilters">
+        <button class="filter-pill active" data-filter="all" aria-label="Tổng user"><span class="desktop-label">Total</span><span class="mobile-label">Tổng</span> <span id="countAll">0</span></button>
+        <button class="filter-pill" data-filter="active" aria-label="Đang hoạt động"><span class="desktop-label">Active</span><span class="mobile-label">HĐ</span> <span id="countActive">0</span></button>
+        <button class="filter-pill" data-filter="expired" aria-label="Hết hạn"><span class="desktop-label">Expired</span><span class="mobile-label">HH</span> <span id="countExpired">0</span></button>
+        <button class="filter-pill" data-filter="disabled" aria-label="Đã tắt"><span class="desktop-label">Disabled</span><span class="mobile-label">Tắt</span> <span id="countDisabled">0</span></button>
+        <button class="filter-pill" data-filter="missing" aria-label="Đã xóa"><span class="desktop-label">Đã xóa</span><span class="mobile-label">Xóa</span> <span id="countMissing">0</span></button>
       </div>
       <p id="snapshotStatus" role="status"></p>
       <div id="clientList" class="client-list"></div>

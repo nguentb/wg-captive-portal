@@ -43,8 +43,8 @@ try{const saved=JSON.parse(localStorage.getItem('collapsedCaptiveServers')||'[]'
 $('clientList').addEventListener('toggle',e=>{const group=e.target;if(!group.matches('.server-group')||clientSearch.trim())return;const id=group.dataset.serverId;if(group.open)collapsedServers.delete(id);else{collapsedServers.add(id);closeDatePicker()}try{localStorage.setItem('collapsedCaptiveServers',JSON.stringify([...collapsedServers]))}catch{}},true);
 function renderClients(){
   const list=$('clientList');renderClientFilters();const clients=visibleClients();
-  if(!state.clients.length){list.innerHTML='<div class="empty">No clients found in wg0.json or wg0.conf.</div>';return}
-  if(!clients.length){list.innerHTML='<div class="empty">No clients in this status.</div>';return}
+  if(!state.clients.length){list.innerHTML='<div class="empty">Chưa có user. Quản lý server trên portal.</div>';return}
+  if(!clients.length){list.innerHTML='<div class="empty">Không tìm thấy user phù hợp.</div>';return}
   const renderClientRow=(c)=>{
     const pending=pendingToggles[c.ip];const status=c.status||'active';const missing=c.source_present===false;const checked=pending?pending.previousChecked:!c.disabled;const expiryText=formatExpiry(c.expires_at);const expClass=expiryClass(c.expires_at);const pickerValue=toDateTimeLocal(c.expires_at);
     const statusTitle=missing?'Da xoa khoi wg0':(status==='active'?'Dang hoat dong':(status==='disabled'?'Disabled':'Expired'));

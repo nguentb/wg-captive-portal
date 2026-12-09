@@ -191,6 +191,7 @@ const cachedNodes = new Map();
 let refreshRunning = false;
 let refreshAllRequested = false;
 const refreshNodesRequested = new Set();
+const manualRefreshes = new Map();
 let refreshStopped = false;
 const cacheGenerations = new Map();
 const controlSockets = new Set();
@@ -204,7 +205,7 @@ function controlSnapshot() {
   return { servers: loadStoredNodes().map(node => {
     const cached = cachedNodes.get(nodeIdentity(node));
     return { name: node.name, baseUrl: node.baseUrl, clients: cached?.clients || [],
-      updatedAt: cached?.updatedAt || null, error: cached?.error || null, loading: !cached,
+      updatedAt: cached?.updatedAt || null, error: cached?.error || null, loading: !cached, refreshing: manualRefreshes.has(node.name),
       backupAutoEnabled: cached?.backupAutoEnabled ?? null };
   }) };
 }
@@ -238,6 +239,7 @@ function scheduleNodeRefresh(name) {
         await Promise.all(Array.from({ length: Math.min(3, nodes.length) }, async () => {
           while (next < nodes.length && !refreshStopped) {
             const node = nodes[next++];
+            const manualRefresh = manualRefreshes.get(node.name);
             const generation = cacheGenerations.get(node.name) || 0;
             const key = nodeIdentity(node);
             const previous = cachedNodes.get(key);
@@ -254,6 +256,11 @@ function scheduleNodeRefresh(name) {
               if (generation === (cacheGenerations.get(node.name) || 0)) {
                 cachedNodes.set(key, { clients: previous?.clients || [], updatedAt: previous?.updatedAt || null,
                   backupAutoEnabled: previous?.backupAutoEnabled ?? null, error: "Không tải được dữ liệu server" });
+                broadcastControlSnapshot();
+              }
+            } finally {
+              if (manualRefresh && manualRefreshes.get(node.name) === manualRefresh) {
+                manualRefreshes.delete(node.name);
                 broadcastControlSnapshot();
               }
             }
@@ -634,7 +641,7 @@ async function handleAdmin(req, res, url) {
     }
   }
   if (url.pathname === "/admin/api/control/servers" || url.pathname === "/admin/api/control/servers/order" ||
-      /^\/admin\/api\/control\/servers\/[^/]+$/.test(url.pathname)) {
+      /^\/admin\/api\/control\/servers\/[^/]+(?:\/refresh)?$/.test(url.pathname)) {
     const localProxy = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress);
     if (!localProxy || req.headers["x-forwarded-proto"] !== "https" ||
         req.headers.origin !== `https://${req.headers.host}` ||
@@ -676,11 +683,24 @@ async function handleAdmin(req, res, url) {
       invalidateNodeCache(node.name);
       return sendJson(res, 200, { ok: true });
     }
+    const refreshMatch = url.pathname.match(/^\/admin\/api\/control\/servers\/([^/]+)\/refresh$/);
+    if (req.method === "POST" && refreshMatch) {
+      const name = decodeURIComponent(refreshMatch[1]);
+      if (!name || name !== safeNodeName(name)) return sendJson(res, 400, { ok: false, error: "Tên server không hợp lệ." });
+      if (!loadStoredNodes().some(node => node.name === name)) return sendJson(res, 404, { ok: false, error: "Server không tồn tại." });
+      if (!manualRefreshes.has(name)) {
+        manualRefreshes.set(name, Symbol(name));
+        scheduleNodeRefresh(name);
+        broadcastControlSnapshot();
+      }
+      return sendJson(res, 202, { ok: true });
+    }
     const match = url.pathname.match(/^\/admin\/api\/control\/servers\/([^/]+)$/);
     if (req.method === "DELETE" && match) {
       const name = decodeURIComponent(match[1]);
       if (!name || name !== safeNodeName(name)) return sendJson(res, 400, { ok: false, error: "Tên server không hợp lệ." });
       if (!deleteNode(name)) return sendJson(res, 404, { ok: false, error: "Server không tồn tại." });
+      manualRefreshes.delete(name);
       invalidateNodeCache(name);
       return sendJson(res, 200, { ok: true });
     }
@@ -891,7 +911,7 @@ server.on("upgrade", (req, socket, head) => {
         }
         if (!message || typeof message.id !== "string" || message.id.length > 100 ||
             typeof message.path !== "string" || !["POST", "DELETE"].includes(message.method) ||
-            !/^\/admin\/api\/control\/(?:servers(?:\/[^/]+)?|backup\/(?:config|portal\/(?:create|restore)|nodes\/[^/]+\/(?:settings|run))|bulk\/(?:clients\/sync|expiry\/check)|nodes\/[^/]+\/(?:clients\/sync|expiry\/check|clients\/[^/]+(?:\/(?:status|expiry))?))$/.test(message.path)) {
+            !/^\/admin\/api\/control\/(?:servers(?:\/[^/]+(?:\/refresh)?)?|backup\/(?:config|portal\/(?:create|restore)|nodes\/[^/]+\/(?:settings|run))|bulk\/(?:clients\/sync|expiry\/check)|nodes\/[^/]+\/(?:clients\/sync|expiry\/check|clients\/[^/]+(?:\/(?:status|expiry))?))$/.test(message.path)) {
           throw new Error("Yêu cầu không hợp lệ");
         }
         const payload = JSON.stringify(message.body ?? {});

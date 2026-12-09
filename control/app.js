@@ -90,11 +90,12 @@ function request(url, options = {}) {
 function renderServers() {
   const list = $("serverList");
   list.innerHTML = servers.length ? servers.map(server => {
-    const status = server.loading ? "Đang tải" : server.error ? server.error : (server.clients.length + " user · Đã kết nối");
+    const status = server.refreshing ? "Đang tải lại…" : server.loading ? "Đang tải" : server.error ? server.error : (server.clients.length + " user · Đã kết nối");
     return '<article class="server-card" data-server-id="' + escapeHtml(server.name) + '">' +
       '<button type="button" class="server-drag-handle" data-reorder-server="' + escapeHtml(server.name) + '" aria-label="Kéo để sắp xếp ' + escapeHtml(server.name) + '">⠿</button>' +
       '<h3>' + escapeHtml(server.name) + '</h3><p>' + escapeHtml(server.baseUrl) + '</p><p class="' + (server.error ? "offline" : "online") + '">' + escapeHtml(status) + '</p>' +
-      '<div class="ops"><button class="ghost compact" type="button" data-edit-server="' + escapeHtml(server.name) + '">Sửa</button>' +
+      '<div class="ops"><button class="ghost compact server-refresh" type="button" data-refresh-server="' + escapeHtml(server.name) + '" aria-label="Tải lại server ' + escapeHtml(server.name) + '" title="Tải lại server này"' + (server.refreshing ? ' disabled' : '') + '>↻</button>' +
+      '<button class="ghost compact" type="button" data-edit-server="' + escapeHtml(server.name) + '">Sửa</button>' +
       '<button class="ghost danger compact" type="button" data-remove-server="' + escapeHtml(server.name) + '">Gỡ server</button></div></article>';
   }).join("") : '<div class="empty">Chưa có server.</div>';
   $("serverNote").textContent = servers.filter(server => !server.error && !server.loading).length + "/" + servers.length + " server kết nối";
@@ -138,6 +139,15 @@ $("serverForm").onsubmit = async event => {
   finally { button.disabled = false; }
 };
 $("serverList").onclick = async event => {
+  const refresh = event.target.closest("[data-refresh-server]");
+  if (refresh) {
+    refresh.disabled = true;
+    try {
+      await request("/admin/api/control/servers/" + encodeURIComponent(refresh.dataset.refreshServer) + "/refresh", { method: "POST", body: "{}" });
+      toast("Đang tải lại server");
+    } catch (error) { refresh.disabled = false; toast(error.message); }
+    return;
+  }
   const edit = event.target.closest("[data-edit-server]");
   if (edit) return showServerForm(edit.dataset.editServer);
   const remove = event.target.closest("[data-remove-server]");
