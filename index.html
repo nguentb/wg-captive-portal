@@ -420,7 +420,8 @@
       box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 25px rgba(0,0,0,.12); color:transparent; }
     .warning::before { width:0; height:0; border-left:16px solid transparent; border-right:16px solid transparent; border-bottom:28px solid #ffd18a; filter:none; }
     .warning::after { bottom:18px; font-size:19px; color:#45321d; }
-    h1 { margin-bottom:10px; color:#fff; font-size:29px; letter-spacing:-.025em; }
+    h1 { margin-bottom:10px; color:#ff858b; font-size:29px; letter-spacing:-.025em; }
+    h1.active { color:#84efbb; }
     .lead { color:#d9e6f6; font-size:16px; line-height:1.5; }
     .user-card { margin-top:18px; border:1px solid rgba(197,225,255,.24); border-radius:16px;
       background:rgba(8,23,43,.28); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
@@ -535,6 +536,7 @@
         document.getElementById("leadLine2").textContent = "Vui l\u00f2ng li\u00ean h\u1ec7 qu\u1ea3n tr\u1ecb vi\u00ean \u0111\u1ec3 \u0111\u01b0\u1ee3c h\u1ed7 tr\u1ee3.";
       } else if (status === "active") {
         document.getElementById("mainTitle").textContent = "VPN \u0111ang ho\u1ea1t \u0111\u1ed9ng";
+        document.getElementById("mainTitle").classList.add("active");
         document.getElementById("leadLine2").textContent = "H\u00e3y \u0111\u00f3ng c\u1eeda s\u1ed5 n\u00e0y v\u00e0 k\u1ebft n\u1ed1i l\u1ea1i Internet.";
       }
     })();
