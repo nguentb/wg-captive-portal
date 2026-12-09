@@ -386,6 +386,80 @@
         font-size: 17px;
       }
     }
+    /* Frosted glass surfaces and slowly moving ambient light. */
+    :root { --text:#f8fbff; --muted:#c0cee2; --green:#75f2b5; }
+    body {
+      position:relative; isolation:isolate; overflow-x:hidden;
+      background:radial-gradient(ellipse at 14% 15%,#234c7b 0,transparent 42%),
+        radial-gradient(ellipse at 90% 85%,#3b2d6b 0,transparent 44%),
+        linear-gradient(145deg,#071120,#111c38 54%,#0a1429);
+    }
+    body::before,body::after {
+      content:""; position:fixed; z-index:-1; pointer-events:none;
+      width: min(54vw,380px); aspect-ratio:1; border-radius:50%; filter:blur(58px); opacity:.48;
+      animation:ambient-drift 16s ease-in-out infinite alternate;
+    }
+    body::before { top:4%; left:-12%; background:#37aada; }
+    body::after { right:-13%; bottom:3%; background:#966af2; animation-delay:-7s; }
+    @keyframes ambient-drift { from { transform:translate3d(-2%,-4%,0) scale(.94); } to { transform:translate3d(12%,10%,0) scale(1.12); } }
+    .wrap { position:relative; z-index:1; width:min(510px,100%); }
+    main {
+      position:relative; overflow:hidden; padding:30px 28px 26px;
+      border:1px solid rgba(227,243,255,.26); border-radius:28px;
+      background:linear-gradient(145deg,rgba(255,255,255,.17),rgba(224,236,255,.06) 46%,rgba(184,208,255,.10));
+      box-shadow:0 24px 80px rgba(0,6,22,.42),inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.05);
+      -webkit-backdrop-filter:blur(24px) saturate(150%); backdrop-filter:blur(24px) saturate(150%);
+    }
+    main::before {
+      content:""; position:absolute; pointer-events:none; top:0; left:9%; width:82%; height:1px;
+      background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);
+    }
+    .warning { width:64px; height:64px; margin:0 auto 16px; display:grid; place-items:center;
+      border:1px solid rgba(255,222,175,.45); border-radius:21px;
+      background:linear-gradient(145deg,rgba(255,205,125,.30),rgba(255,124,125,.13));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 25px rgba(0,0,0,.12); color:transparent; }
+    .warning::before { width:0; height:0; border-left:16px solid transparent; border-right:16px solid transparent; border-bottom:28px solid #ffd18a; filter:none; }
+    .warning::after { bottom:18px; font-size:19px; color:#45321d; }
+    h1 { margin-bottom:10px; color:#fff; font-size:29px; letter-spacing:-.025em; }
+    .lead { color:#d9e6f6; font-size:16px; line-height:1.5; }
+    .user-card { margin-top:18px; border:1px solid rgba(197,225,255,.24); border-radius:16px;
+      background:rgba(8,23,43,.28); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
+    .user-name { font-size:17px; } .wifi-name { color:#9de8fa; } .user-meta { color:#bdcce0; }
+    .status-badge { border-radius:999px; font-size:12px; }
+    .contact-card { margin-top:22px; padding:22px; border:1px solid rgba(233,245,255,.19); border-radius:21px;
+      background:linear-gradient(145deg,rgba(8,22,43,.40),rgba(11,25,47,.28));
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.11); }
+    .contact-label { margin-bottom:7px; color:#c7d6e9; font-size:14px; letter-spacing:.02em; }
+    .phone-number { margin-bottom:20px; color:#fff; font-size:26px; letter-spacing:.015em; }
+    .actions { gap:10px; }
+    .button { position:relative; overflow:hidden; min-height:50px; border:1px solid rgba(255,255,255,.25);
+      border-radius:14px; font-size:16px; font-weight:700;
+      box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 6px 18px rgba(0,0,0,.15);
+      transition:transform .18s ease,filter .18s ease,box-shadow .18s ease; }
+    .button::before { content:""; position:absolute; inset:0; pointer-events:none;
+      background:linear-gradient(135deg,rgba(255,255,255,.17),transparent 48%); }
+    .button:hover { filter:brightness(1.08); transform:translateY(-1px); }
+    .button:active { transform:scale(.985); }
+    .button:focus-visible,.phone-number:focus-visible { outline:3px solid #d6edff; outline-offset:3px; }
+    .button.call { background:linear-gradient(135deg,#377ee8,#335bd1); }
+    .button.whatsapp { background:linear-gradient(135deg,#19ae70,#078b62); }
+    .button.zalo { background:linear-gradient(135deg,#249dca,#167db5); }
+    .contact-hint { color:#c1cee1; font-size:12px; line-height:1.5; }
+    footer { margin-top:16px; color:#b2c4dc; font-size:13px; }
+    footer strong { color:#d6ebff; }
+    @media (max-width:520px) {
+      body { padding:16px; }
+      main { padding:24px 18px 20px; border-radius:24px; }
+      .warning { width:58px; height:58px; border-radius:19px; margin-bottom:14px; }
+      .warning::before { border-left-width:15px; border-right-width:15px; border-bottom-width:26px; }
+      .warning::after { bottom:16px; font-size:18px; }
+      h1 { font-size:25px; } .lead { font-size:15px; }
+      .contact-card { padding:18px 16px; margin-top:18px; }
+      .contact-label { font-size:14px; } .phone-number { font-size:24px; }
+      .button { min-height:48px; font-size:16px; }
+    }
+    @media (max-height:620px) { body { align-items:start; } main { padding-top:18px; } .warning { transform:none; width:48px; height:48px; margin-bottom:10px; } .warning::after { bottom:11px; } .contact-card { margin-top:14px; } }
+    @media (prefers-reduced-motion:reduce) { body::before,body::after { animation:none; } .button { transition:none; } }
   </style>
 </head>
 <body>
