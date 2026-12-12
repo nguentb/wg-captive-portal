@@ -858,6 +858,11 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { "Content-Type": "image/svg+xml", "Content-Length": icon.length, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
       return res.end(icon);
     }
+    if (req.method === "GET" && url.pathname === "/notice-favicon.ico") {
+      const icon = fs.readFileSync(path.join(__dirname, "control", "notice-favicon.ico"));
+      res.writeHead(200, { "Content-Type": "image/x-icon", "Content-Length": icon.length, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+      return res.end(icon);
+    }
     if (url.pathname === "/api/v1/backups") {
       if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "Use POST" });
       // Trust TLS termination only from our loopback reverse proxy.
