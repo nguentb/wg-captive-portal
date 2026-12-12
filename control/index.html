@@ -39,7 +39,7 @@
     </section>
     <section id="backupTab" class="hidden">
       <div class="section-head"><div><h1>Backup</h1><p>Quản lý backup từ các node qua portal.</p></div><button id="refreshBackup" type="button" class="ghost compact">Làm mới</button></div>
-      <details class="backup-panel" open>
+      <details class="backup-panel">
         <summary><h2>Cấu hình Telegram</h2></summary>
         <p id="backupTelegramStatus" role="status"></p>
         <form id="backupTelegramForm" class="backup-config-form">
@@ -49,7 +49,7 @@
         </form>
         <p id="backupTelegramError" role="status"></p>
       </details>
-      <details class="backup-panel" open>
+      <details class="backup-panel">
         <summary><h2>Portal backup</h2></summary>
         <p>Tự động lúc 02:00 theo giờ máy chủ · giữ tối đa 7 ngày gần nhất.</p>
         <div class="portal-backup-actions">
@@ -59,11 +59,11 @@
         <p id="portalBackupError" role="status"></p>
         <div id="portalBackupList" class="backup-history"></div>
       </details>
-      <details class="backup-panel" open>
+      <details class="backup-panel">
         <summary><h2>Node backup</h2></summary>
         <div id="backupNodeList" class="client-list"></div>
       </details>
-      <details class="backup-panel" open>
+      <details class="backup-panel">
         <summary><h2>Hàng đợi và lịch sử</h2></summary>
         <p id="backupSummary"></p>
         <div id="backupHistory" class="backup-history"></div>
