@@ -458,7 +458,7 @@ function renderPortal(client = null) {
   return html.replace("<!--PORTAL_CLIENT_DATA-->", portalClientScript(client));
 }
 function loginPage(error = "", app = false) {
-  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Portal Admin Login</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#f8fafc;font-family:system-ui,"Segoe UI",Arial,sans-serif}.panel{width:min(420px,calc(100% - 28px));background:#111c2f;border:1px solid rgba(148,163,184,.16);border-radius:16px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.34)}h1{margin:0 0 16px}form{display:grid;gap:12px}input,button{border-radius:12px;padding:13px;font:inherit}input{border:1px solid #263449;background:#08111f;color:#fff}button{border:0;background:#2f6df6;color:#fff;font-weight:850}.err{color:#fecaca;margin:0 0 12px}</style></head><body><main class="panel"><h1>Portal Admin</h1>${error ? `<p class="err">${error}</p>` : ""}<form method="post" action="/admin/login"><input type="hidden" name="app" value="${app ? "1" : "0"}"><input type="password" name="password" placeholder="Admin password" autofocus><button type="submit">Login</button></form></main></body></html>`;
+  return `<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.ico" type="image/x-icon"><title>Portal Admin Login</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1220;color:#f8fafc;font-family:system-ui,"Segoe UI",Arial,sans-serif}.panel{width:min(420px,calc(100% - 28px));background:#111c2f;border:1px solid rgba(148,163,184,.16);border-radius:16px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.34)}h1{margin:0 0 16px}form{display:grid;gap:12px}input,button{border-radius:12px;padding:13px;font:inherit}input{border:1px solid #263449;background:#08111f;color:#fff}button{border:0;background:#2f6df6;color:#fff;font-weight:850}.err{color:#fecaca;margin:0 0 12px}</style></head><body><main class="panel"><h1>Portal Admin</h1>${error ? `<p class="err">${error}</p>` : ""}<form method="post" action="/admin/login"><input type="hidden" name="app" value="${app ? "1" : "0"}"><input type="password" name="password" placeholder="Admin password" autofocus><button type="submit">Login</button></form></main></body></html>`;
 }
 
 async function handleAdmin(req, res, url) {
@@ -848,6 +848,16 @@ async function handlePortal(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   try {
+    if (req.method === "GET" && url.pathname === "/favicon.ico") {
+      const icon = fs.readFileSync(path.join(__dirname, "control", "favicon.ico"));
+      res.writeHead(200, { "Content-Type": "image/x-icon", "Content-Length": icon.length, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+      return res.end(icon);
+    }
+    if (req.method === "GET" && url.pathname === "/notice-favicon.svg") {
+      const icon = fs.readFileSync(path.join(__dirname, "control", "notice-favicon.svg"));
+      res.writeHead(200, { "Content-Type": "image/svg+xml", "Content-Length": icon.length, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+      return res.end(icon);
+    }
     if (url.pathname === "/api/v1/backups") {
       if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "Use POST" });
       // Trust TLS termination only from our loopback reverse proxy.

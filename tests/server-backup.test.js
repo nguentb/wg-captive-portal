@@ -30,8 +30,23 @@ test("existing portal serves captive pages, protects backup ingress/admin and ac
     });
   }
   try {
-    assert.equal((await request("/")).code, 200);
-    assert.equal((await request("/noti")).code, 200);
+    const portalPage = await request("/");
+    assert.equal(portalPage.code, 200);
+    assert.match(portalPage.body, /href="\/favicon\.ico"/);
+    assert.match(portalPage.body, /href="\/notice-favicon\.svg"/);
+    const notificationPage = await request("/noti");
+    assert.equal(notificationPage.code, 200);
+    assert.match(notificationPage.body, /href="\/favicon\.ico"/);
+    assert.match(notificationPage.body, /href="\/notice-favicon\.svg"/);
+    const icon = await fetch(`http://127.0.0.1:${server.address().port}/favicon.ico`);
+    assert.equal(icon.status, 200);
+    assert.equal(icon.headers.get("content-type"), "image/x-icon");
+    const iconBytes = Buffer.from(await icon.arrayBuffer());
+    assert.deepEqual([...iconBytes.subarray(0, 4)], [0, 0, 1, 0]);
+    const noticeIcon = await fetch(`http://127.0.0.1:${server.address().port}/notice-favicon.svg`);
+    assert.equal(noticeIcon.status, 200);
+    assert.equal(noticeIcon.headers.get("content-type"), "image/svg+xml");
+    assert.match(await noticeIcon.text(), /^<svg/);
     assert.match((await request("/admin/api/backups")).body, /Portal Admin Login/);
     const bytes = zlib.gzipSync(Buffer.from("backup"));
     const headers = { Authorization: "Bearer node-secret", "X-Backup-Node": "ru",

@@ -51,7 +51,9 @@ test("portal control proxies authenticated node operations and rejects untrusted
     assert.equal(page.status, 200);
     assert.match(await page.text(), /clientSearch/);
     const admin = await fetch(`http://127.0.0.1:${portal.address().port}/admin`, { headers });
-    assert.match(await admin.text(), /data-view="servers"/);
+    const adminHtml = await admin.text();
+    assert.match(adminHtml, /data-view="servers"/);
+    assert.match(adminHtml, /href="\/favicon\.ico"/);
     const appLogin = await fetch(`http://127.0.0.1:${portal.address().port}/admin/app`);
     assert.match(await appLogin.text(), /name="app" value="1"/);
     const login = await fetch(`http://127.0.0.1:${portal.address().port}/admin/login`, {
